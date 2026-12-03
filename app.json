@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "MaitreD POS",
+    "slug": "maitred-pos-desktop",
+    "version": "1.0.0",
+    "orientation": "landscape",
+    "platforms": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      "expo-status-bar"
+    ]
+  }
+}

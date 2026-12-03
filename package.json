@@ -1,0 +1,80 @@
+{
+  "name": "maitred-pos-desktop",
+  "version": "1.0.0",
+  "description": "Cross-platform Desktop Restaurant POS & Hotel Management Application",
+  "author": "MaitreD POS",
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "web": "expo start --web",
+    "export:web": "expo export -p web --clear --max-workers 1",
+    "electron:dev": "node scripts/launch-electron.js",
+    "electron:start": "npm run export:web && node scripts/launch-electron.js",
+    "build:win": "npm run export:web && electron-builder --win",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "electron-serve": "^3.0.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-picker/picker": "2.11.4",
+    "@react-native-voice/voice": "^3.2.4",
+    "@react-navigation/native": "^7.1.6",
+    "@react-navigation/stack": "^7.2.10",
+    "axios": "^1.13.0",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0",
+    "expo": "~57.0.0",
+    "expo-av": "^16.0.8",
+    "expo-image-picker": "~57.0.22",
+    "expo-status-bar": "~57.0.1",
+    "lucide-react-native": "^1.86.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "react-native": "0.86.0",
+    "react-native-gesture-handler": "~2.32.0",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
+    "react-native-svg": "15.15.4",
+    "react-native-web": "^0.21.2"
+  },
+  "build": {
+    "appId": "com.maitred.pos.desktop",
+    "productName": "MaitreD POS",
+    "npmRebuild": false,
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      ".env"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "private": true
+}
