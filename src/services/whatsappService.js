@@ -14,7 +14,7 @@ export async function dispatchWhatsAppBill(bill) {
       phoneNumberId: process.env.EXPO_PUBLIC_WHATSAPP_PHONE_NUMBER_ID || '',
       senderNumber: process.env.EXPO_PUBLIC_WHATSAPP_SENDER_NUMBER || '',
       businessAccountId: process.env.EXPO_PUBLIC_WHATSAPP_BUSINESS_ACCOUNT_ID || '',
-      templateName: process.env.EXPO_PUBLIC_WHATSAPP_TEMPLATE_NAME || 'hotel_bill_receipt',
+      templateName: process.env.EXPO_PUBLIC_WHATSAPP_TEMPLATE_NAME || 'data_udipi_reciept',
     },
   };
 

@@ -119,6 +119,7 @@ function generateInvoicePdfBuffer(bill) {
 function normalizePhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
   if (digits.length > 10) return digits;
   return '';
 }
@@ -153,7 +154,7 @@ async function sendBillBundle(payload) {
   const { bill = {}, whatsappConfig = {} } = payload || {};
   const token = whatsappConfig.apiToken || process.env.WHATSAPP_API_TOKEN || process.env.EXPO_PUBLIC_WHATSAPP_API_TOKEN;
   const phoneNumberId = whatsappConfig.phoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.EXPO_PUBLIC_WHATSAPP_PHONE_NUMBER_ID;
-  const templateName = whatsappConfig.templateName || process.env.WHATSAPP_TEMPLATE_NAME || process.env.EXPO_PUBLIC_WHATSAPP_TEMPLATE_NAME || 'hotel_bill_receipt';
+  const templateName = whatsappConfig.templateName || process.env.WHATSAPP_TEMPLATE_NAME || process.env.EXPO_PUBLIC_WHATSAPP_TEMPLATE_NAME || 'data_udipi_reciept';
 
   const toPhone = normalizePhone(bill.customerPhone || payload.phone);
   if (!toPhone) {
@@ -265,6 +266,7 @@ async function sendBillBundle(payload) {
     mediaId,
     templateMessageId: templateJson?.messages?.[0]?.id || null,
     textMessageId: textJson?.messages?.[0]?.id || null,
+    textWarning: !textRes.ok ? (textJson?.error?.message || `Companion text status ${textRes.status}`) : null,
   };
 }
 

@@ -13,19 +13,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   LogOut,
   Plus,
   Minus,
-  Trash2,
-  RefreshCw,
-  Printer,
-  CalendarClock,
-  Snowflake,
-  History,
-  FileSpreadsheet,
-  Clock,
-  CalendarRange,
   CheckSquare,
   Square,
   WifiOff,
@@ -81,7 +73,6 @@ import InvoiceModal from '../components/cashier/InvoiceModal';
 import OrderHistoryModal from '../components/cashier/OrderHistoryModal';
 import AcReportModal from '../components/cashier/AcReportModal';
 import DateRangeModal from '../components/cashier/DateRangeModal';
-import VoiceWidget from '../components/VoiceWidget';
 
 export default function CashierDashboard() {
   const { user, logout, getActiveRestaurantId, getActiveBranchInfo } = useAuth();
@@ -91,25 +82,82 @@ export default function CashierDashboard() {
   const branchInfo = getActiveBranchInfo();
   const acSurcharge = getAcSurchargeAmount(branchInfo);
 
-  // Split-pane state (matches ~78% / 22% desktop POS layout)
-  const [leftFlex, setLeftFlex] = useState(3.2);
-  const panStartFlexRef = useRef(3.2);
+  // Split-pane draggable cart width state
+  const [cartWidth, setCartWidth] = useState(360);
+  const cartWidthRef = useRef(360);
+  const panStartWidthRef = useRef(360);
   const containerWidthRef = useRef(1200);
+  const isResizingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+
+  useEffect(() => {
+    cartWidthRef.current = cartWidth;
+  }, [cartWidth]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const saved = await AsyncStorage.getItem('cashier_cart_width');
+        const num = Number(saved);
+        if (Number.isFinite(num) && num >= 280 && num <= 720) {
+          setCartWidth(num);
+        }
+      } catch (_) {}
+    })();
+  }, []);
+
+  const clampCartWidth = useCallback((w) => {
+    const maxW = Math.max(460, Math.floor((containerWidthRef.current || 1200) * 0.6));
+    return Math.max(280, Math.min(maxW, Math.round(w)));
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onMouseMove = (e) => {
+      if (!isResizingRef.current) return;
+      const dx = dragStartXRef.current - e.clientX;
+      setCartWidth(clampCartWidth(panStartWidthRef.current + dx));
+    };
+    const onMouseUp = () => {
+      if (!isResizingRef.current) return;
+      isResizingRef.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      AsyncStorage.setItem('cashier_cart_width', String(cartWidthRef.current)).catch(() => {});
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [clampCartWidth]);
+
+  const handleResizerMouseDown = useCallback((e) => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    e.preventDefault?.();
+    isResizingRef.current = true;
+    dragStartXRef.current = e.clientX;
+    panStartWidthRef.current = cartWidthRef.current;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }, []);
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => Platform.OS !== 'web',
         onPanResponderGrant: () => {
-          panStartFlexRef.current = leftFlex;
+          panStartWidthRef.current = cartWidthRef.current;
         },
         onPanResponderMove: (_, gestureState) => {
-          const totalW = Math.max(containerWidthRef.current, 600);
-          const deltaFlex = (gestureState.dx / totalW) * 4.5;
-          const clamped = Math.max(1.2, Math.min(4.5, panStartFlexRef.current + deltaFlex));
-          setLeftFlex(clamped);
+          setCartWidth(clampCartWidth(panStartWidthRef.current - gestureState.dx));
+        },
+        onPanResponderRelease: () => {
+          AsyncStorage.setItem('cashier_cart_width', String(cartWidthRef.current)).catch(() => {});
         },
       }),
-    [leftFlex]
+    [clampCartWidth]
   );
 
   // Core POS state
@@ -1009,7 +1057,7 @@ export default function CashierDashboard() {
       {/* Split Pane Body */}
       <View style={styles.splitBody}>
         {/* Left Pane: Menu Browser (Warm Cream Canvas) */}
-        <View style={[styles.leftPane, { flex: leftFlex }]}>
+        <View style={styles.leftPane}>
           {/* Quick Mode & Report Controls */}
           <View style={styles.toolbar}>
             <View style={styles.orderPickerWrap} dataSet={{ zone: '0' }} ref={orderTypeZoneRef}>
@@ -1156,12 +1204,16 @@ export default function CashierDashboard() {
         </View>
 
         {/* Draggable Resizer */}
-        <View style={styles.resizer} {...panResponder.panHandlers}>
+        <View
+          style={styles.resizer}
+          {...panResponder.panHandlers}
+          {...(Platform.OS === 'web' ? { onMouseDown: handleResizerMouseDown } : {})}
+        >
           <View style={styles.resizerHandle} />
         </View>
 
         {/* Right Pane: Current Order Cart */}
-        <View style={[styles.rightPane, { flex: 1 }]}>
+        <View style={[styles.rightPane, { width: cartWidth }]}>
           <View style={styles.cartHeader}>
             <View>
               <Text style={styles.cartTitle}>Current order</Text>
@@ -1255,34 +1307,37 @@ export default function CashierDashboard() {
               </View>
             )}
 
-            <TouchableOpacity
-              style={styles.futureSaleBtn}
-              onPress={() => setShowFutureModal(true)}
-            >
-              <Text style={styles.futureSaleBtnText}>+ Future Sale</Text>
-            </TouchableOpacity>
-
-            <View style={styles.togglesRow}>
-              <TouchableOpacity style={styles.checkRow} onPress={toggleAcMode}>
-                {isAC ? (
-                  <CheckSquare size={15} color="#E59D2C" />
-                ) : (
-                  <Square size={15} color="#9CA3AF" />
-                )}
-                <Text style={styles.checkLabel}>[Alt+A] A/C</Text>
-              </TouchableOpacity>
-
+            {/* + Future Sale (left) & Stacked [Alt+A] A/C + [F4] Future Bills (right) */}
+            <View style={styles.futureAndFlagsRow}>
               <TouchableOpacity
-                style={styles.checkRow}
-                onPress={() => setPrintFutureBills((p) => !p)}
+                style={styles.futureSaleBtn}
+                onPress={() => setShowFutureModal(true)}
               >
-                {printFutureBills ? (
-                  <CheckSquare size={15} color="#E59D2C" />
-                ) : (
-                  <Square size={15} color="#9CA3AF" />
-                )}
-                <Text style={styles.checkLabel}>[F4] Hotel Copy</Text>
+                <Text style={styles.futureSaleBtnText}>+ Future Sale</Text>
               </TouchableOpacity>
+
+              <View style={styles.flagsStack}>
+                <TouchableOpacity style={styles.checkRow} onPress={toggleAcMode}>
+                  {isAC ? (
+                    <CheckSquare size={15} color="#111827" />
+                  ) : (
+                    <Square size={15} color="#9CA3AF" />
+                  )}
+                  <Text style={styles.checkLabel}>[Alt+A] A/C</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.checkRow}
+                  onPress={() => setPrintFutureBills((p) => !p)}
+                >
+                  {printFutureBills ? (
+                    <CheckSquare size={15} color="#111827" />
+                  ) : (
+                    <Square size={15} color="#9CA3AF" />
+                  )}
+                  <Text style={styles.checkLabel}>[F4] Future Bills</Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             <View style={styles.payRow}>
@@ -1307,11 +1362,13 @@ export default function CashierDashboard() {
             </View>
 
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Extra [F8]</Text>
+              <Text style={styles.summaryLabel}>Extra Charges [F8]</Text>
               <TextInput
                 ref={extraChargeInputRef}
                 style={styles.extraInput}
                 value={extraChargesStr}
+                placeholder="0.00"
+                placeholderTextColor="#9CA3AF"
                 onChangeText={(txt) => setExtraChargesStr(txt.replace(/[^\d.]/g, ''))}
                 keyboardType="decimal-pad"
                 selectTextOnFocus
@@ -1471,8 +1528,6 @@ export default function CashierDashboard() {
           focusProductCode();
         }}
       />
-
-      <VoiceWidget />
     </View>
   );
 }
@@ -1531,7 +1586,7 @@ const styles = StyleSheet.create({
   logoutText: { color: '#DC2626', fontSize: 12.5, fontWeight: '700' },
 
   splitBody: { flex: 1, flexDirection: 'row' },
-  leftPane: { padding: 16, backgroundColor: '#FAF9F6' },
+  leftPane: { flex: 1, minWidth: 360, padding: 16, backgroundColor: '#FAF9F6' },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1624,10 +1679,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  resizer: { width: 6, justifyContent: 'center', alignItems: 'center', backgroundColor: '#E5E7EB', cursor: 'col-resize' },
-  resizerHandle: { width: 2, height: 32, borderRadius: 1, backgroundColor: '#9CA3AF' },
+  resizer: {
+    width: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#E5E7EB',
+    cursor: 'col-resize',
+  },
+  resizerHandle: { width: 3, height: 42, borderRadius: 2, backgroundColor: '#9CA3AF' },
 
-  rightPane: { backgroundColor: '#FFFFFF', padding: 16, minWidth: 310 },
+  rightPane: { backgroundColor: '#FFFFFF', padding: 16, minWidth: 280 },
   cartHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1679,10 +1740,10 @@ const styles = StyleSheet.create({
   lineTotal: { fontSize: 13.5, fontWeight: '700', color: '#111827', minWidth: 64, textAlign: 'right' },
 
   cartFooter: {
-    paddingTop: 12,
+    paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
-    gap: 9,
+    gap: 11,
   },
   custCompactRow: { flexDirection: 'row', gap: 6 },
   custInput: {
@@ -1695,58 +1756,65 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#111827',
   },
+  futureAndFlagsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
   futureSaleBtn: {
-    backgroundColor: '#E5E7EB',
+    backgroundColor: '#F3F4F6',
     borderRadius: 8,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     alignItems: 'center',
   },
-  futureSaleBtnText: { fontSize: 13, fontWeight: '700', color: '#1F2937' },
-
-  togglesRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  checkLabel: { fontSize: 11.5, fontWeight: '600', color: '#4B5563' },
+  futureSaleBtnText: { fontSize: 12.5, fontWeight: '600', color: '#1F2937' },
+  flagsStack: { gap: 6, alignItems: 'flex-start' },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  checkLabel: { fontSize: 12, fontWeight: '500', color: '#374151' },
 
   payRow: { flexDirection: 'row', gap: 6 },
   payPill: {
     flex: 1,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     alignItems: 'center',
     backgroundColor: '#F9FAFB',
   },
-  payPillActive: { backgroundColor: '#1F2937', borderColor: '#1F2937' },
+  payPillActive: { backgroundColor: '#111827', borderColor: '#111827' },
   payPillText: { fontSize: 11.5, fontWeight: '600', color: '#4B5563' },
   payPillTextActive: { color: '#FFFFFF' },
 
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   summaryLabel: { fontSize: 13, color: '#6B7280', fontWeight: '500' },
-  summaryVal: { fontSize: 13.5, fontWeight: '600', color: '#374151' },
+  summaryVal: { fontSize: 13.5, fontWeight: '600', color: '#111827' },
   extraInput: {
-    width: 78,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 6,
-    paddingHorizontal: 8,
+    width: 82,
+    borderWidth: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: '#D1D5DB',
+    paddingHorizontal: 4,
     paddingVertical: 3,
     textAlign: 'right',
     fontWeight: '600',
-    fontSize: 12.5,
+    fontSize: 13,
     color: '#111827',
+    backgroundColor: 'transparent',
   },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2 },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 },
   totalLabel: { fontSize: 16, fontWeight: '800', color: '#111827' },
   totalVal: { fontSize: 17, fontWeight: '800', color: '#111827' },
   chargeBtn: {
-    backgroundColor: '#E59D2C',
+    backgroundColor: '#111827',
     borderRadius: 10,
-    paddingVertical: 13,
+    paddingVertical: 14,
     alignItems: 'center',
   },
-  chargeBtnIdle: { opacity: 0.9 },
-  chargeBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  chargeBtnIdle: { backgroundColor: '#111827', opacity: 0.95 },
+  chargeBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 
   toast: {
     position: 'absolute',
