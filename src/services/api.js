@@ -257,7 +257,9 @@ export async function submitOrderWithOfflineFallback(orderPayload, restaurantId)
   const fullPayload = {
     ...orderPayload,
     client_order_id: clientOrderId,
+    idempotency_key: clientOrderId,
     timestamp,
+    original_timestamp: timestamp,
   };
 
   // Persist receipt backup & local bill cache BEFORE network POST

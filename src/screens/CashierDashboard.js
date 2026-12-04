@@ -1533,8 +1533,13 @@ export default function CashierDashboard() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FAF9F6' },
+  root: {
+    flex: 1,
+    backgroundColor: '#FAF9F6',
+    ...(Platform.OS === 'web' ? { height: '100vh', maxHeight: '100vh', overflow: 'hidden' } : {}),
+  },
   header: {
+    flexShrink: 0,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 18,
     paddingVertical: 10,
@@ -1585,8 +1590,8 @@ const styles = StyleSheet.create({
   },
   logoutText: { color: '#DC2626', fontSize: 12.5, fontWeight: '700' },
 
-  splitBody: { flex: 1, flexDirection: 'row' },
-  leftPane: { flex: 1, minWidth: 360, padding: 16, backgroundColor: '#FAF9F6' },
+  splitBody: { flex: 1, flexDirection: 'row', minHeight: 0, overflow: 'hidden' },
+  leftPane: { flex: 1, minWidth: 360, minHeight: 0, overflow: 'hidden', padding: 16, backgroundColor: '#FAF9F6' },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1640,6 +1645,7 @@ const styles = StyleSheet.create({
 
   menuTableCard: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
@@ -1688,7 +1694,14 @@ const styles = StyleSheet.create({
   },
   resizerHandle: { width: 3, height: 42, borderRadius: 2, backgroundColor: '#9CA3AF' },
 
-  rightPane: { backgroundColor: '#FFFFFF', padding: 16, minWidth: 280 },
+  rightPane: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    minWidth: 280,
+    height: '100%',
+    minHeight: 0,
+    overflow: 'hidden',
+  },
   cartHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1704,7 +1717,7 @@ const styles = StyleSheet.create({
   futureBanner: { backgroundColor: '#FEF3C7', padding: 8, borderRadius: 8, marginTop: 8 },
   futureBannerText: { fontSize: 12, fontWeight: '600', color: '#92400E' },
 
-  cartList: { flex: 1, paddingVertical: 6 },
+  cartList: { flex: 1, minHeight: 0, paddingVertical: 6 },
   cartRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1740,6 +1753,7 @@ const styles = StyleSheet.create({
   lineTotal: { fontSize: 13.5, fontWeight: '700', color: '#111827', minWidth: 64, textAlign: 'right' },
 
   cartFooter: {
+    flexShrink: 0,
     paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
